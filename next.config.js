@@ -13,12 +13,6 @@ const nextConfig = {
     ];
     return config;
   },
-  // SWCを無効化してBabelを使用（パスの問題回避）
-  swcMinify: false,
-  experimental: {
-    // SWCコンパイラを無効化
-    swcFileReading: false,
-  },
 }
 
 module.exports = nextConfig
