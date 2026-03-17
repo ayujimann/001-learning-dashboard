@@ -54,7 +54,7 @@ export default function PlanTab({ weeks, onUpdate }: PlanTabProps) {
       </div>
 
       {/* Week plans */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3">
         {weeks.map((week) => {
           const rangeLabel = getWeekRangeLabel(week);
           const hasContent = (week.themes && week.themes.length > 0) || week.todoMemo || week.achievementMemo;
@@ -118,46 +118,6 @@ export default function PlanTab({ weeks, onUpdate }: PlanTabProps) {
               {isExpanded && (
                 <div className="px-4 pb-5 pt-3 border-t border-[#F0F1F3]">
                   <div className="space-y-5">
-                    {/* Theme */}
-                    <div>
-                      <label className="block text-[11px] font-medium text-[#9AA0A6] uppercase tracking-wider mb-3">
-                        今週のテーマ（複数選択可）
-                      </label>
-                      <div className="flex gap-2 flex-wrap">
-                        {THEMES.filter(t => t.value !== '').map(({ value, label, active }) => {
-                          const isSelected = week.themes && week.themes.includes(value as WeekTheme);
-                          return (
-                            <button
-                              key={value}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const currentThemes = week.themes || [];
-                                const newThemes = isSelected
-                                  ? currentThemes.filter(t => t !== value)
-                                  : [...currentThemes, value as WeekTheme];
-                                handleWeekUpdate(week.weekStart, { themes: newThemes });
-                              }}
-                              className={`
-                                px-4 py-2 rounded-full text-sm font-medium
-                                transition-colors duration-150
-                                ${isSelected
-                                  ? active
-                                  : 'bg-[#F0F1F3] text-[#5F6368] hover:bg-[#E5E7EB]'
-                                }
-                              `}
-                            >
-                              {isSelected && '✓ '}{label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {week.themes && week.themes.length > 0 && (
-                        <p className="text-xs text-[#9AA0A6] mt-2">
-                          選択中: {week.themes.join('、')}
-                        </p>
-                      )}
-                    </div>
-
                     {/* Todo memo */}
                     <div>
                       <label className="block text-[11px] font-medium text-[#9AA0A6] uppercase tracking-wider mb-2">

@@ -1,48 +1,59 @@
 import { DayRecord, WeekRecord, LearningSummary } from './types';
 
-// 期間の開始日と終了日
-export const START_DATE = new Date('2026-03-15');
-export const END_DATE = new Date('2026-05-31');
+// 期間の開始日と終了日（ローカル時間で作成）
+export const START_DATE = new Date(2026, 2, 15, 0, 0, 0, 0); // 2026-03-15
+export const END_DATE = new Date(2026, 4, 31, 0, 0, 0, 0); // 2026-05-31
 
-// 日付をYYYY-MM-DD形式の文字列に変換
+// 日付をYYYY-MM-DD形式の文字列に変換（ローカル時間を使用）
 export function formatDate(date: Date): string {
-  return date.toISOString().split('T')[0];
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
-// 文字列をDateオブジェクトに変換
+// 文字列をDateオブジェクトに変換（ローカル時間を使用）
 export function parseDate(dateString: string): Date {
-  return new Date(dateString + 'T00:00:00');
+  const [year, month, day] = dateString.split('-').map(Number);
+  return new Date(year, month - 1, day, 0, 0, 0, 0);
 }
 
-// 期間内のすべての日付を取得（月曜始まりの週ごとにグループ化）
+// 期間内のすべての日付を取得（日曜始まりの週ごとにグループ化）
 export function getAllWeeks(): WeekRecord[] {
   const weeks: WeekRecord[] = [];
-  const currentDate = new Date(START_DATE);
   
-  // 最初の月曜日を見つける
-  while (currentDate.getDay() !== 1) {
-    currentDate.setDate(currentDate.getDate() - 1);
+  const start = new Date(START_DATE.getFullYear(), START_DATE.getMonth(), START_DATE.getDate(), 0, 0, 0, 0);
+  const end = new Date(END_DATE.getFullYear(), END_DATE.getMonth(), END_DATE.getDate(), 0, 0, 0, 0);
+  
+  const startNum = dateToNumber(start);
+  const endNum = dateToNumber(end);
+  
+  // 最初の日曜日を見つける
+  const weekStart = new Date(start);
+  const dayOfWeek = weekStart.getDay(); // 0=Sunday
+  if (dayOfWeek !== 0) {
+    weekStart.setDate(weekStart.getDate() - dayOfWeek);
   }
+  weekStart.setHours(0, 0, 0, 0);
   
-  const weekStart = new Date(currentDate);
-  
-  while (weekStart <= END_DATE) {
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekEnd.getDate() + 6);
-    
-    // 期間内の日のみを含める
+  while (dateToNumber(weekStart) <= endNum) {
     const days: DayRecord[] = [];
-    const dayIterator = new Date(weekStart);
     
-    while (dayIterator <= weekEnd && dayIterator <= END_DATE) {
-      if (dayIterator >= START_DATE) {
+    for (let i = 0; i < 7; i++) {
+      const currentDate = new Date(weekStart);
+      currentDate.setDate(weekStart.getDate() + i);
+      currentDate.setHours(0, 0, 0, 0);
+      
+      const currentNum = dateToNumber(currentDate);
+      
+      if (currentNum >= startNum && currentNum <= endNum) {
         days.push({
-          date: formatDate(dayIterator),
+          date: formatDate(currentDate),
+          plan: '',
           memo: '',
           minutes: 0,
         });
       }
-      dayIterator.setDate(dayIterator.getDate() + 1);
     }
     
     if (days.length > 0) {
@@ -51,6 +62,7 @@ export function getAllWeeks(): WeekRecord[] {
         themes: [],
         todoMemo: '',
         achievementMemo: '',
+        futureMemo: '',
         days,
       });
     }
@@ -59,6 +71,11 @@ export function getAllWeeks(): WeekRecord[] {
   }
   
   return weeks;
+}
+
+// 日付を数値に変換（比較用）
+function dateToNumber(date: Date): number {
+  return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
 }
 
 // 指定された日付がどの週に属するかを見つける
@@ -82,9 +99,10 @@ export function findWeekForDate(date: string, weeks: WeekRecord[]): WeekRecord |
 export function getIntensityLevel(minutes: number): number {
   if (minutes === 0) return 0;
   if (minutes < 30) return 1;
-  if (minutes < 60) return 2;
-  if (minutes < 120) return 3;
-  return 4;
+  if (minutes < 60) return 1; // 30-59分もレベル1（薄め）
+  if (minutes < 120) return 2; // 60-119分はレベル2（中程度）
+  if (minutes < 180) return 3; // 120-179分はレベル3（濃め）
+  return 4; // 180分以上はレベル4（最も濃い）
 }
 
 // 週の学習記録から要約を生成（AI風の簡易実装）
@@ -207,4 +225,154 @@ function categorizeMemo(memo: string): string {
   }
   
   return 'その他';
+}
+
+// 学習メモから学んだことを要約（カテゴリごとにグループ化）
+export function generateLearnedSummary(weeks: WeekRecord[]): { category: string; items: string[] }[] {
+  const categoryMap: Map<string, Set<string>> = new Map();
+  
+  weeks.forEach(week => {
+    week.days.forEach(day => {
+      if (day.memo && day.memo.trim().length > 0 && day.minutes > 0) {
+        const trimmedMemo = day.memo.trim();
+        // メモを行ごとに分割して、重要なポイントを抽出
+        const lines = trimmedMemo.split('\n').filter(line => line.trim().length > 0);
+        lines.forEach(line => {
+          const trimmedLine = line.trim();
+          // 箇条書きの記号を削除
+          const cleanLine = trimmedLine.replace(/^[・\-\*]\s*/, '');
+          
+          if (cleanLine.length > 10) {
+            // カテゴリを判定
+            const category = categorizeLearnedItem(cleanLine);
+            
+            if (!categoryMap.has(category)) {
+              categoryMap.set(category, new Set());
+            }
+            
+            const items = categoryMap.get(category)!;
+            // 重複を避ける
+            if (!Array.from(items).some(item => item === cleanLine || item.includes(cleanLine) || cleanLine.includes(item))) {
+              // 生のテキストをそのまま保存（AI要約はクライアント側で行う）
+              items.add(cleanLine);
+            }
+          }
+        });
+      }
+    });
+  });
+  
+  // カテゴリごとに配列に変換（各カテゴリ最大10件まで）
+  return Array.from(categoryMap.entries()).map(([category, items]) => ({
+    category,
+    items: Array.from(items).slice(0, 10)
+  }));
+}
+
+// 学んだことをカテゴリに分類
+function categorizeLearnedItem(text: string): string {
+  const lowerText = text.toLowerCase();
+  
+  if (lowerText.includes('git') || lowerText.includes('github') || lowerText.includes('リポジトリ') || lowerText.includes('ブランチ') || lowerText.includes('コミット')) {
+    return 'Git/GitHub';
+  }
+  if (lowerText.includes('環境') || lowerText.includes('セットアップ') || lowerText.includes('インストール') || lowerText.includes('デプロイ') || lowerText.includes('vercel')) {
+    return '開発環境';
+  }
+  if (lowerText.includes('react') || lowerText.includes('next') || lowerText.includes('javascript') || lowerText.includes('typescript') || lowerText.includes('ui') || lowerText.includes('デザイン') || lowerText.includes('css') || lowerText.includes('tailwind')) {
+    return 'フロントエンド';
+  }
+  if (lowerText.includes('api') || lowerText.includes('サーバー') || lowerText.includes('バックエンド') || lowerText.includes('データベース')) {
+    return 'バックエンド/API';
+  }
+  if (lowerText.includes('思考') || lowerText.includes('アルゴリズム') || lowerText.includes('データ構造') || lowerText.includes('ロジック')) {
+    return 'アルゴリズム/思考';
+  }
+  
+  return 'その他';
+}
+
+// やりたいことを要約（計画タブの「今週やること」と学習メモから「今後やりたいこと」を取得）
+export function generateTodoSummary(weeks: WeekRecord[]): { category: string; items: string[] }[] {
+  const categoryMap: Map<string, Set<string>> = new Map();
+  
+  // 計画タブの「今週やること」から取得
+  weeks.forEach(week => {
+    if (week.todoMemo && week.todoMemo.trim().length > 0) {
+      const trimmedMemo = week.todoMemo.trim();
+      // メモを行ごとに分割して、重要なポイントを抽出
+      const lines = trimmedMemo.split('\n').filter(line => line.trim().length > 0);
+      lines.forEach(line => {
+        const trimmedLine = line.trim();
+        // 箇条書きの記号を削除
+        const cleanLine = trimmedLine.replace(/^[・\-\*]\s*/, '');
+        
+        if (cleanLine.length > 10) {
+          // カテゴリを判定
+          const category = categorizeLearnedItem(cleanLine);
+          
+          if (!categoryMap.has(category)) {
+            categoryMap.set(category, new Set());
+          }
+          
+          const items = categoryMap.get(category)!;
+          // 重複を避ける
+          if (!Array.from(items).some(item => item === cleanLine || item.includes(cleanLine) || cleanLine.includes(item))) {
+            // 長すぎる場合は要約
+            const summary = cleanLine.length > 120 ? cleanLine.substring(0, 120) + '...' : cleanLine;
+            items.add(summary);
+          }
+        }
+      });
+    }
+  });
+  
+  // 学習メモから「今後やりたいこと」を抽出
+  weeks.forEach(week => {
+    week.days.forEach(day => {
+      if (day.memo && day.memo.trim().length > 0 && day.minutes > 0) {
+        const trimmedMemo = day.memo.trim();
+        const lines = trimmedMemo.split('\n').filter(line => line.trim().length > 0);
+        lines.forEach(line => {
+          const trimmedLine = line.trim();
+          const cleanLine = trimmedLine.replace(/^[・\-\*]\s*/, '');
+          
+          // 「今後やりたいこと」のキーワードをチェック
+          if (isFutureTodo(cleanLine) && cleanLine.length > 10) {
+            const category = categorizeLearnedItem(cleanLine);
+            
+            if (!categoryMap.has(category)) {
+              categoryMap.set(category, new Set());
+            }
+            
+            const items = categoryMap.get(category)!;
+            // 重複を避ける
+            if (!Array.from(items).some(item => item === cleanLine || item.includes(cleanLine) || cleanLine.includes(item))) {
+              const summary = cleanLine.length > 120 ? cleanLine.substring(0, 120) + '...' : cleanLine;
+              items.add(summary);
+            }
+          }
+        });
+      }
+    });
+  });
+  
+  // カテゴリごとに配列に変換（各カテゴリ最大10件まで）
+  return Array.from(categoryMap.entries()).map(([category, items]) => ({
+    category,
+    items: Array.from(items).slice(0, 10)
+  }));
+}
+
+// 「今後やりたいこと」かどうかを判定
+function isFutureTodo(text: string): boolean {
+  const lowerText = text.toLowerCase();
+  const futureKeywords = [
+    'やりたい', '今後', '次は', '次回', 'したい', 'する予定', '予定', 
+    'やってみたい', '試したい', '学びたい', '勉強したい', '取り組みたい',
+    'やる', 'やろう', 'やる予定', 'やるつもり', 'やるべき', 'やらなきゃ',
+    '実装したい', '作ってみたい', '作ろう', '開発したい', '作る予定'
+  ];
+  
+  return futureKeywords.some(keyword => lowerText.includes(keyword));
 }

@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { WeekRecord } from '@/app/lib/types';
-import { generateLearningSummary, parseDate } from '@/app/lib/utils';
+import { generateLearningSummary, generateLearnedSummary, generateTodoSummary, parseDate } from '@/app/lib/utils';
 import { BookOpen } from 'lucide-react';
 
 interface LearningTabProps {
@@ -11,6 +11,8 @@ interface LearningTabProps {
 
 export default function LearningTab({ weeks }: LearningTabProps) {
   const summary = useMemo(() => generateLearningSummary(weeks), [weeks]);
+  const learnedSummary = useMemo(() => generateLearnedSummary(weeks), [weeks]);
+  const todoSummary = useMemo(() => generateTodoSummary(weeks), [weeks]);
 
   const totalMinutes = useMemo(
     () => weeks.reduce((acc, w) => acc + w.days.reduce((a, d) => a + d.minutes, 0), 0),
@@ -75,52 +77,63 @@ export default function LearningTab({ weeks }: LearningTabProps) {
         </div>
       </div>
 
-      {/* ── Category breakdown ────────────────────────────── */}
-      {summary.length > 0 && (
+      {/* ── 学んだことの要約 ────────────────────────────── */}
+      {learnedSummary.length > 0 && (
         <>
           <div className="border-t border-[#F0F1F3]" />
           <div>
             <h3 className="text-[11px] font-medium text-[#9AA0A6] uppercase tracking-wider mb-5">
-              学習カテゴリ
+              学んだこと
             </h3>
-            <div className="space-y-5">
-              {summary.map((cat, idx) => {
-                const pct = totalMinutes > 0 ? (cat.totalMinutes / totalMinutes) * 100 : 0;
-                const h   = Math.floor(cat.totalMinutes / 60);
-                const m   = cat.totalMinutes % 60;
-                return (
-                  <div key={idx}>
-                    <div className="flex items-baseline justify-between mb-1.5">
-                      <span className="text-sm font-medium text-[#111318]">{cat.category}</span>
-                      <span className="text-xs text-[#9AA0A6] tabular-nums">
-                        {h > 0 ? `${h}h ` : ''}{m}m
-                      </span>
-                    </div>
-
-                    {/* Progress bar */}
-                    <div className="h-[3px] bg-[#ECEEF0] rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-[#1A72E8] rounded-full transition-all duration-500"
-                        style={{ width: `${pct.toFixed(1)}%` }}
-                      />
-                    </div>
-
-                    {/* Keyword tags */}
-                    {cat.items.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mt-2.5">
-                        {cat.items.map((item, i) => (
-                          <span
-                            key={i}
-                            className="px-2 py-0.5 bg-[#F0F1F3] text-[#5F6368] text-[11px] rounded-full"
-                          >
-                            {item}
-                          </span>
-                        ))}
+            <div className="space-y-6">
+              {learnedSummary.map((category, idx) => (
+                <div key={idx}>
+                  <h4 className="text-sm font-semibold text-[#111318] mb-3">
+                    {category.category}
+                  </h4>
+                  <div className="space-y-2">
+                    {category.items.map((item, itemIdx) => (
+                      <div key={itemIdx} className="flex items-start gap-3">
+                        <span className="text-[#C4C9D4] text-xs mt-0.5">・</span>
+                        <p className="text-sm text-[#5F6368] leading-relaxed flex-1">
+                          {item}
+                        </p>
                       </div>
-                    )}
+                    ))}
                   </div>
-                );
-              })}
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ── やりたいことの要約 ────────────────────────────── */}
+      {todoSummary.length > 0 && (
+        <>
+          <div className="border-t border-[#F0F1F3]" />
+          <div>
+            <h3 className="text-[11px] font-medium text-[#9AA0A6] uppercase tracking-wider mb-5">
+              やりたいこと
+            </h3>
+            <div className="space-y-6">
+              {todoSummary.map((category, idx) => (
+                <div key={idx}>
+                  <h4 className="text-sm font-semibold text-[#111318] mb-3">
+                    {category.category}
+                  </h4>
+                  <div className="space-y-2">
+                    {category.items.map((item, itemIdx) => (
+                      <div key={itemIdx} className="flex items-start gap-3">
+                        <span className="text-[#C4C9D4] text-xs mt-0.5">・</span>
+                        <p className="text-sm text-[#5F6368] leading-relaxed flex-1">
+                          {item}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </>
